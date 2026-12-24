@@ -1,0 +1,6 @@
+Original recordings (Freesound, CC0 1.0 license - public domain):
+706977 "Angry snake hissing. OWI.wav" - JesterWhoo - https://freesound.org/people/JesterWhoo/sounds/706977
+706981 "Room tone. Inside a reptile room with a snake" - JesterWhoo - https://freesound.org/people/JesterWhoo/sounds/706981
+846337 "Mexican Black Kingsnake, Short Hiss and Lunge" - TheKingOfGeeks360 - https://freesound.org/people/TheKingOfGeeks360/sounds/846337
+
+ambient1, ambient2, death2: 706981 | ambient3, hurt2, death1: 706977 | hurt1: 846337

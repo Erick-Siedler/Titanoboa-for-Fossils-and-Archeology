@@ -1,0 +1,35 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_titanoboa_shed_skin": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "fossil:titanoboa_shed_skin"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "fossil:charmer_flute"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_titanoboa_shed_skin",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "fossil:charmer_flute"
+    ]
+  },
+  "sends_telemetry_event": false
+}

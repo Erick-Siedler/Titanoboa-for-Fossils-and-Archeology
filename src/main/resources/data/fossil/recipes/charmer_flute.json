@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    {
+      "item": "minecraft:bamboo"
+    },
+    {
+      "item": "minecraft:bamboo"
+    },
+    {
+      "item": "minecraft:bone"
+    },
+    {
+      "item": "fossil:titanoboa_shed_skin"
+    }
+  ],
+  "result": {
+    "item": "fossil:charmer_flute"
+  }
+}

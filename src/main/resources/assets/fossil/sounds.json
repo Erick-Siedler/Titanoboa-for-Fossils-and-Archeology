@@ -1,0 +1,37 @@
+{
+  "titanoboa_ambient": {
+    "category": "neutral",
+    "subtitle": "subtitle.fossil.titanoboa_ambient",
+    "sounds": [
+      "fossil:entity/titanoboa/titanoboa_ambient1",
+      "fossil:entity/titanoboa/titanoboa_ambient2",
+      "fossil:entity/titanoboa/titanoboa_ambient3"
+    ]
+  },
+  "titanoboa_hurt": {
+    "category": "neutral",
+    "subtitle": "subtitle.fossil.titanoboa_hurt",
+    "sounds": [
+      "fossil:entity/titanoboa/titanoboa_hurt1",
+      "fossil:entity/titanoboa/titanoboa_hurt2"
+    ]
+  },
+  "titanoboa_death": {
+    "category": "neutral",
+    "subtitle": "subtitle.fossil.titanoboa_death",
+    "sounds": [
+      "fossil:entity/titanoboa/titanoboa_death1",
+      "fossil:entity/titanoboa/titanoboa_death2"
+    ]
+  },
+  "charmer_flute": {
+    "category": "player",
+    "subtitle": "subtitle.fossil.charmer_flute",
+    "sounds": [
+      {
+        "name": "fossil:item/charmer_flute",
+        "attenuation_distance": 32
+      }
+    ]
+  }
+}

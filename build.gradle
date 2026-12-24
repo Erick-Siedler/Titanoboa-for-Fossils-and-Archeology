@@ -1,0 +1,301 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'java'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '[7.0,8)'
+    id 'net.minecraftforge.renamer' version '1.1.8+'
+}
+
+version = mod_version
+group = mod_group_id
+base.archivesName = "${mod_id}-forge-${minecraft_version}"
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+println "Java: ${providers.systemProperty('java.version').get()}, " +
+        "JVM: ${providers.systemProperty('java.vm.version').get()} (${providers.systemProperty('java.vendor').get()}), " +
+        "Arch: ${providers.systemProperty('os.arch').get()}"
+
+minecraft {
+    mappings channel: mapping_channel, version: minecraft_version
+
+    runs {
+        configureEach {
+            workingDir.convention layout.projectDirectory.dir('run')
+
+            args "-mixin.config=${mod_id}.mixins.json"
+        }
+
+        register('client') {
+            systemProperty 'forge.enabledGameTestNamespaces', mod_id
+        }
+
+        register('server') {
+            systemProperty 'forge.enabledGameTestNamespaces', mod_id
+            args '--nogui'
+        }
+
+        register('gameTestServer') {
+            systemProperty 'forge.enabledGameTestNamespaces', mod_id
+        }
+
+        register('data') {
+            workingDir = layout.projectDirectory.dir('run-data')
+
+            args '--mod', mod_id, '--all', '--output', layout.projectDirectory.dir('src/generated/resources'), '--existing', layout.projectDirectory.dir('src/main/resources')
+        }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    exclusiveContent {
+        forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
+configurations {
+    terrablenderOriginal { transitive = false }
+    renamerTool { transitive = false }
+}
+
+// Remap dependency mixins for the development runtime.
+tasks.withType(net.minecraftforge.renamer.gradle.RenameJar).configureEach {
+    if (name != 'renameJar') {
+        classpath.setFrom(configurations.renamerTool)
+        additionalArgs.add('--mixins')
+    }
+}
+
+// Renamer 2.3.0 rejects TerraBlender wildcard methods. Restore them after remapping the dev jar.
+def terrablenderPre = tasks.register('terrablenderPre', Zip) {
+    archiveFileName = 'terrablender-pre.jar'
+    destinationDirectory = layout.buildDirectory.dir('terrablender')
+    from { zipTree(configurations.terrablenderOriginal.singleFile) }
+    filesMatching('META-INF/accesstransformer.cfg') {
+        filter { String line -> line.contains('*()') ? null : line }
+    }
+}
+def terrablenderRenamed = renamer.classes('terrablenderRenamed', terrablenderPre) {
+    reverse = true
+    naiveSrg = true
+    accessTransformers = true
+    libraries.setFrom() // avoids a circular dependency
+    output = layout.buildDirectory.file('terrablender/terrablender-renamed.jar')
+}
+tasks.register('terrablenderDev', Zip) {
+    archiveFileName = 'terrablender-dev.jar'
+    destinationDirectory = layout.buildDirectory.dir('terrablender')
+    def wildcards = layout.projectDirectory.file('gradle/terrablender-wildcards.cfg').asFile
+    inputs.file(wildcards)
+    from(zipTree(terrablenderRenamed.flatMap { it.output }))
+    filesMatching('META-INF/accesstransformer.cfg') {
+        filter(org.apache.tools.ant.filters.ConcatFilter, prepend: wildcards)
+    }
+}
+eclipse.synchronizationTasks 'terrablenderDev'
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:$minecraft_version-$forge_version")
+
+    renamerTool 'net.minecraftforge:renamer:2.3.0:all'
+
+    implementation renamer.dependency("maven.modrinth:fossils-and-archeology-revival:$fossil_version")
+    implementation renamer.dependency("maven.modrinth:architectury-api:$architectury_version")
+    implementation renamer.dependency("maven.modrinth:geckolib:$geckolib_version")
+    terrablenderOriginal "maven.modrinth:terrablender:$terrablender_version"
+    implementation files(tasks.named('terrablenderDev'))
+    implementation renamer.dependency("maven.modrinth:more-hitboxes:$morehitboxes_version")
+
+    runtimeOnly renamer.dependency("maven.modrinth:jei:$jei_version")
+    runtimeOnly renamer.dependency("maven.modrinth:mezzconfig:$mezzconfig_version")
+
+    // Shaders for screenshots, only with: .\gradlew runClient -Pshaders
+    if (providers.gradleProperty('shaders').present) {
+        runtimeOnly renamer.dependency("maven.modrinth:embeddium:$embeddium_version")
+        runtimeOnly renamer.dependency("maven.modrinth:oculus:$oculus_version")
+        // Building blocks for the scenes: chisel and connected glass, with the libraries they need
+        runtimeOnly renamer.dependency("maven.modrinth:rechiseled:$rechiseled_version")
+        runtimeOnly renamer.dependency("maven.modrinth:connected-glass:$connected_glass_version")
+        runtimeOnly renamer.dependency("maven.modrinth:fusion-connected-textures:$fusion_version")
+        runtimeOnly renamer.dependency("maven.modrinth:supermartijn642s-core-lib:$martijn_corelib_version")
+        runtimeOnly renamer.dependency("maven.modrinth:supermartijn642s-config-lib:$martijn_configlib_version")
+    }
+}
+
+// Converts art/titanoboa/titanoboa.bbmodel (Blockbench) to the format GeckoLib reads in game.
+def titanoboaGeo = tasks.register('titanoboaGeo') {
+    def source = layout.projectDirectory.file('art/titanoboa/titanoboa.bbmodel').asFile
+    def target = layout.buildDirectory.file('art/titanoboa_body.geo.json')
+    inputs.file(source)
+    outputs.file(target)
+    doLast {
+        def model = new groovy.json.JsonSlurper().parse(source, 'UTF-8')
+        def cubes = model.elements.collectEntries { [it.uuid, it] }
+        def groups = model.groups.collectEntries { [it.uuid, it] }
+        def bones = []
+        def visit
+        visit = { node, parent ->
+            def group = groups[node.uuid]
+            def bone = [name: group.name]
+            if (parent) bone.parent = parent
+            // The game format has the X axis mirrored compared to Blockbench
+            bone.pivot = [-group.origin[0], group.origin[1], group.origin[2]]
+            def rot = group.rotation ?: [0, 0, 0]
+            if (rot.any { it != 0 }) bone.rotation = [-rot[0], -rot[1], rot[2]]
+            bone.cubes = node.children.findAll { it instanceof String && cubes[it].export != false }.collect {
+                def c = cubes[it]
+                def cube = [origin: [-c.to[0], c.from[1], c.from[2]],
+                            size  : (0..2).collect { i -> Math.round((c.to[i] - c.from[i]) * 1000) / 1000 },
+                            uv    : c.uv_offset ?: [0, 0]]
+                if (c.rotation?.any { r -> r != 0 }) {
+                    cube.pivot = [-c.origin[0], c.origin[1], c.origin[2]]
+                    cube.rotation = [-c.rotation[0], -c.rotation[1], c.rotation[2]]
+                }
+                cube
+            }
+            bones << bone
+            node.children.findAll { !(it instanceof String) }.each { visit(it, group.name) }
+        }
+        model.outliner.each { visit(it, null) }
+
+        // Slice lengths and order must match SnakeSpine.
+        def named = bones.collectEntries { [it.name, it] }
+        def chain = ['neck1', 'neck2', 'body1', 'body2', 'body3', 'body4', 'tail1', 'tail2', 'tail3', 'tail4']
+        def tip = named.tail4.cubes[0]
+        def joints = (['Head', 'neck1', 'neck2', 'body1', 'body3', 'body4', 'tail1', 'tail2', 'tail3', 'tail4']
+                .collect { named[it].pivot[2] } + [tip.origin[2] + tip.size[2]])
+        def slices = []
+        chain.eachWithIndex { name, i ->
+            def cube = named[name].cubes[0]
+            def (w, h, d) = cube.size
+            def (u, v) = cube.uv
+            int front = joints[i], length = joints[i + 1] - joints[i]
+            int count = Math.round(length / 8.0d)
+            (0..<count).each { n ->
+                int from = front + Math.round(length * n / (double) count), to = front + Math.round(length * (n + 1) / (double) count)
+                def z0 = n == 0 ? cube.origin[2] : from, z1 = n == count - 1 ? cube.origin[2] + d : to
+                def near = z0 - cube.origin[2], size = z1 - z0, far = near + size
+                def faces = [
+                        east : [uv: [u + d - far, v + d], uv_size: [size, h]],
+                        west : [uv: [u + d + w + near, v + d], uv_size: [size, h]],
+                        up   : [uv: [u + d, v + d - far], uv_size: [w, size]],
+                        down : [uv: [u + d + w, v + d - near], uv_size: [w, -size]]]
+                // No caps between slices of the same bone: TitanoboaBody joins them together
+                if (n == 0) faces.north = [uv: [u + d, v + d], uv_size: [w, h]]
+                if (n == count - 1) faces.south = [uv: [u + d + w + d, v + d], uv_size: [w, h]]
+                slices << [name : "spine_${slices.size()}".toString(), pivot: [0, 0, from],
+                           cubes: [[origin: [cube.origin[0], cube.origin[1], z0], size: [w, h, size], uv: faces]]]
+            }
+        }
+        named.Head.remove('parent')
+        bones = bones.findAll { !(it.name in chain) } + slices
+        def geo = [format_version: '1.12.0', 'minecraft:geometry': [[
+                description: [identifier: 'geometry.titanoboa', texture_width: model.resolution.width, texture_height: model.resolution.height],
+                bones      : bones]]]
+        target.get().asFile.setText(groovy.json.JsonOutput.toJson(geo), 'UTF-8')
+    }
+}
+
+// Copies of the textures with closed eyes (asleep or knocked down), painted from the originals
+def titanoboaClosedEyes = tasks.register('titanoboaClosedEyes') {
+    def source = layout.projectDirectory.dir('art/titanoboa/textures').asFile
+    def target = layout.buildDirectory.dir('art/closed_eyes')
+    inputs.dir(source)
+    outputs.dir(target)
+    doLast {
+        source.listFiles().findAll { it.name.endsWith('.png') }.each { file ->
+            def read = javax.imageio.ImageIO.read(file)
+            def image = new java.awt.image.BufferedImage(read.width, read.height, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            image.graphics.drawImage(read, 0, 0, null)
+            def skin = new java.awt.Color(image.getRGB(202, 90))
+            def lid = new java.awt.Color((int) (skin.red * 0.35), (int) (skin.green * 0.35), (int) (skin.blue * 0.35))
+            [124, 131].each { u ->
+                (0..<6).each { x -> (0..<4).each { y -> image.setRGB(u + x, 107 + y, (y == 3 ? lid : skin).getRGB()) } }
+            }
+            javax.imageio.ImageIO.write(image, 'png', new File(target.get().asFile, file.name.replace('.png', '_sleeping.png')))
+        }
+    }
+}
+
+tasks.named('processResources', ProcessResources) {
+    from(titanoboaGeo) { into 'assets/fossil/geo/entity' }
+    from('art/titanoboa/textures') { into 'assets/fossil/textures/entity/titanoboa' }
+    from(titanoboaClosedEyes) { into 'assets/fossil/textures/entity/titanoboa' }
+    from('art/titanoboa/sounds') { include '*.ogg'; into 'assets/fossil/sounds/entity/titanoboa' }
+    // Animations: the client reads one copy and the server the other
+    from('src/main/resources/assets/fossil/animations/entity/titanoboa.animation.json') { into 'data/fossil/animations/entity' }
+    // Egg, meat, DNA and bones
+    from('art/titanoboa/items') { include 'egg_titanoboa.png'; into 'assets/fossil/textures/entity/egg' }
+    from('art/titanoboa/items') { include 'egg_item_titanoboa.png'; into 'assets/fossil/textures/item/eggs' }
+    from('art/titanoboa/items') { include 'titanoboa_dna.png'; into 'assets/fossil/textures/item/dna' }
+    from('art/titanoboa/items') { include 'titanoboa_meat.png', 'titanoboa_cooked.png'; into 'assets/fossil/textures/item/meat' }
+    from('art/titanoboa/bones') { include '*.png'; into 'assets/fossil/textures/item/bone/titanoboa' }
+    // Skeleton (F&A looks for it as "titanoboa", which is why the living one is called "titanoboa_body") and shed skin
+    from('art/shed_skin_and_skeleton') { include 'titanoboa_skeleton.geo.json'; rename { 'titanoboa.geo.json' }; into 'assets/fossil/geo/entity' }
+    from('art/shed_skin_and_skeleton/textures') { include 'titanoboa_skeleton.png'; into 'assets/fossil/textures/entity/titanoboa' }
+    from('art/shed_skin_and_skeleton/textures/skins') { into 'assets/fossil/textures/entity/titanoboa_shed' }
+    from('art/shed_skin_and_skeleton/textures') { include 'titanoboa_shed_skin.png'; into 'assets/fossil/textures/item' }
+    // Blocks and flute
+    from('art/heated_platform/textures') { include '*.png'; into 'assets/fossil/textures/block' }
+    from('art/live_prey_feeder/textures') { include '*.png', '*.mcmeta'; into 'assets/fossil/textures/block' }
+    from('art/charmer_flute/textures') { into 'assets/fossil/textures/item' }
+    from('art/charmer_flute/sounds') { include 'charmer_flute_bamboo.ogg'; rename { 'charmer_flute.ogg' }; into 'assets/fossil/sounds/item' }
+}
+
+tasks.named('processResources', ProcessResources) {
+    var replaceProperties = [
+            minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
+            forge_version: forge_version, forge_version_range: forge_version_range,
+            loader_version_range: loader_version_range,
+            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
+            mod_authors: mod_authors, mod_description: mod_description,
+    ]
+    inputs.property('replaceProperties', replaceProperties)
+
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties
+    }
+}
+
+tasks.named('jar', Jar) {
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.jar.archiveVersion,
+                'Implementation-Vendor'   : mod_authors
+        ])
+        attributes(['MixinConfigs': "${mod_id}.mixins.json".toString()])
+    }
+    archiveClassifier = 'unobfuscated'
+}
+
+renamer.mappings.from minecraft.dependency.toSrgFile
+
+renamer.classes(tasks.named('jar', Jar)) {
+    archiveClassifier = ''
+}
+
+publishing {
+    repositories {
+        maven { url = layout.projectDirectory.dir('repo').asFile.toURI() }
+    }
+
+    publications.register('mavenJava', MavenPublication) {
+        from components.java
+        artifact renameJar
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+idea.module { downloadJavadoc = downloadSources = true }

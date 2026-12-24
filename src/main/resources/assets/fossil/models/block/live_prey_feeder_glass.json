@@ -1,0 +1,36 @@
+{
+  "ambientocclusion": false,
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "particle": "fossil:block/heated_platform_rim",
+    "glass": "fossil:block/live_prey_feeder_glass"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        8.02,
+        1
+      ],
+      "to": [
+        15,
+        13.98,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass"
+        },
+        "south": {
+          "texture": "#glass"
+        },
+        "east": {
+          "texture": "#glass"
+        },
+        "west": {
+          "texture": "#glass"
+        }
+      }
+    }
+  ]
+}

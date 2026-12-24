@@ -1,0 +1,94 @@
+{
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "fossil:block/heated_platform_rim",
+    "helix": "fossil:block/live_prey_feeder_helix"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        8,
+        8
+      ],
+      "to": [
+        15,
+        14,
+        8
+      ],
+      "shade": false,
+      "rotation": {
+        "origin": [
+          8,
+          8,
+          8
+        ],
+        "axis": "y",
+        "angle": 45
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            0,
+            15,
+            6
+          ],
+          "texture": "#helix"
+        },
+        "south": {
+          "uv": [
+            1,
+            0,
+            15,
+            6
+          ],
+          "texture": "#helix"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        8,
+        8
+      ],
+      "to": [
+        15,
+        14,
+        8
+      ],
+      "shade": false,
+      "rotation": {
+        "origin": [
+          8,
+          8,
+          8
+        ],
+        "axis": "y",
+        "angle": -45
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            0,
+            15,
+            6
+          ],
+          "texture": "#helix"
+        },
+        "south": {
+          "uv": [
+            1,
+            0,
+            15,
+            6
+          ],
+          "texture": "#helix"
+        }
+      }
+    }
+  ]
+}

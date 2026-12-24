@@ -1,0 +1,25 @@
+{
+  "values": [
+    "fossil:titanoboa",
+    {
+      "id": "fossil:megalania",
+      "required": false
+    },
+    {
+      "id": "fossil:sarcosuchus",
+      "required": false
+    },
+    {
+      "id": "fossil:postosuchus",
+      "required": false
+    },
+    {
+      "id": "fossil:dimetrodon",
+      "required": false
+    },
+    {
+      "id": "fossil:edaphosaurus",
+      "required": false
+    }
+  ]
+}

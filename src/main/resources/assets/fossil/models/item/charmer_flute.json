@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "fossil:item/charmer_flute"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "fossil:playing": 1
+      },
+      "model": "fossil:item/charmer_flute_playing"
+    }
+  ]
+}

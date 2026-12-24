@@ -1,0 +1,35 @@
+{
+  "ai": {
+    "activity": "DIURNAL",
+    "attacking": "BASIC",
+    "climbing": "NONE",
+    "moving": "SEMI_AQUATIC",
+    "response": "CALM",
+    "taming": "GEM"
+  },
+  "attributes": {
+    "damageBase": 1.0,
+    "damageMax": 12.0,
+    "healthBase": 8.0,
+    "healthMax": 50.0,
+    "speedBase": 0.16,
+    "speedMax": 0.2,
+    "armorBase": 0.0,
+    "armorMax": 4.0,
+    "knockBackResistanceBase": 0.0,
+    "knockBackResistanceMax": 1.0
+  },
+  "riding": {
+    "canBeRidden": false,
+    "moveCamera": false
+  },
+  "adultAgeDays": 10,
+  "teenAgeDays": 5,
+  "breaksBlocks": false,
+  "diet": "PISCI_CARNIVORE",
+  "maxHunger": 150,
+  "maxPopulation": 5,
+  "scaleBase": 0.12,
+  "scaleMax": 1.0,
+  "orderItem": "fossil:skull_stick"
+}

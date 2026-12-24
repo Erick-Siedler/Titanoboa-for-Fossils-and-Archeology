@@ -1,0 +1,7 @@
+{
+  "type": "fossil:culture_vat",
+  "input": {
+    "item": "fossil:titanoboa_dna"
+  },
+  "result": "fossil:egg_item_titanoboa"
+}

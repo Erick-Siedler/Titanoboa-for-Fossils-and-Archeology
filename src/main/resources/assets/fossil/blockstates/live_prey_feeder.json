@@ -1,0 +1,93 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "fossil:block/live_prey_feeder",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "fossil:block/live_prey_feeder",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "fossil:block/live_prey_feeder",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "fossil:block/live_prey_feeder",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "fuel": "1|2|3|4|5"
+      },
+      "apply": {
+        "model": "fossil:block/live_prey_feeder_helix"
+      }
+    },
+    {
+      "when": {
+        "fuel": "1"
+      },
+      "apply": {
+        "model": "fossil:block/live_prey_feeder_liquid_1"
+      }
+    },
+    {
+      "when": {
+        "fuel": "2"
+      },
+      "apply": {
+        "model": "fossil:block/live_prey_feeder_liquid_2"
+      }
+    },
+    {
+      "when": {
+        "fuel": "3"
+      },
+      "apply": {
+        "model": "fossil:block/live_prey_feeder_liquid_3"
+      }
+    },
+    {
+      "when": {
+        "fuel": "4"
+      },
+      "apply": {
+        "model": "fossil:block/live_prey_feeder_liquid_4"
+      }
+    },
+    {
+      "when": {
+        "fuel": "5"
+      },
+      "apply": {
+        "model": "fossil:block/live_prey_feeder_liquid_5"
+      }
+    },
+    {
+      "apply": {
+        "model": "fossil:block/live_prey_feeder_glass"
+      }
+    }
+  ]
+}
