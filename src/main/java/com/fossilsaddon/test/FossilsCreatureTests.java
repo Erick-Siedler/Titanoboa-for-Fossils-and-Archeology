@@ -138,6 +138,10 @@ public class FossilsCreatureTests {
             FossilsAddon.LOGGER.info("Titanoboa DNA in {}: {}", source, titanoboaChance);
             helper.assertTrue(titanoboaChance > 0 && Math.abs(titanoboaChance - megalaniaChance) < 1e-9, source + ": titanoboa " + titanoboaChance + ", megalania " + megalaniaChance);
         }
+        for (String source : new String[]{"bone_skull_megalania", "bone_unique_megalania", "meat_megalania", "egg_item_megalania"}) {
+            Item item = BuiltInRegistries.ITEM.get(new ResourceLocation("fossil", source));
+            helper.assertTrue(chance(level, item, info.dnaItem) == 0, source + " gives Titanoboa DNA");
+        }
         helper.succeed();
     }
 
