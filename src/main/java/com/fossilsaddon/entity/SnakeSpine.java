@@ -5,6 +5,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.SnowLayerBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -52,6 +54,8 @@ public class SnakeSpine {
     /** How far the head can tilt (tangent of the angle) to follow the neck. */
     private static final double MAX_TILT = 0.9;
     private static final double MAX_BEND = 0.7;
+    /** Largest gap between the collision of a block and what is drawn, as in mud, soul sand and snow (blocks). */
+    private static final double MAX_SINK = 0.2;
     /** Minimum trail separation for self-crossing and ramp length, in pixels. */
     private static final float SELF_GAP = 48;
     private static final double SELF_SLOPE = 1.3;
@@ -123,7 +127,7 @@ public class SnakeSpine {
         System.arraycopy(z, 0, oldZ, 0, z.length);
 
         if (first) {
-            headY = oldHeadY = lastY;
+            headY = oldHeadY = visibleGround();
             if (!level.isClientSide) {
                 float yaw = findSpace(snake.yBodyRot, snake.isInWater());
                 if (yaw != snake.yBodyRot) {
@@ -299,7 +303,7 @@ public class SnakeSpine {
     }
 
     private double headOverBody() {
-        double height = lastY, far = HEAD_LENGTH;
+        double ground = visibleGround(), height = ground, far = HEAD_LENGTH;
         for (int i = 0; i < SLICES; i++) {
             far += LENGTHS[i];
             if (far < SELF_GAP) continue;
@@ -309,7 +313,16 @@ public class SnakeSpine {
             double gap = Math.max(distance - (WIDTHS[bone] + WIDTHS[0]) * 0.5 * pixel(), 0);
             height = Math.max(height, y[i + 1] + HEIGHTS[bone] * pixel() - gap * SELF_SLOPE);
         }
-        return Math.min(height, lastY + 1.2 * scale);
+        return Math.min(height, ground + 1.2 * scale);
+    }
+
+    /** Height where the head rests: the feet of the hitbox sink into blocks such as mud. */
+    private double visibleGround() {
+        double ground = highest(lastY, support(lastX, lastY, lastZ, MAX_SINK)), half = 0.5 * scale;
+        for (int side = 0; side < 4; side++) {
+            ground = highest(ground, support(lastX + (side % 2 * 2 - 1) * half, lastY, lastZ + (side / 2 * 2 - 1) * half, MAX_SINK));
+        }
+        return ground;
     }
 
     /** At crossings, older segments support newer ones. */
@@ -518,12 +531,21 @@ public class SnakeSpine {
     private double support(double px, double reference, double pz, double up) {
         int bx = Mth.floor(px), bz = Mth.floor(pz);
         for (int by = Mth.floor(reference + up); by >= Mth.floor(reference) - 4; by--) {
-            VoxelShape shape = level.getBlockState(cursor.set(bx, by, bz)).getCollisionShape(level, cursor);
-            if (shape.isEmpty()) continue;
-            double top = by + shape.max(Direction.Axis.Y);
+            double top = by + top(level.getBlockState(cursor.set(bx, by, bz)));
             if (top <= reference + up) return top;
         }
         return Double.NaN;
+    }
+
+    /** Top of the block at the cursor as the player sees it, a little above its collision in some blocks; NaN if nothing rests on it. */
+    private double top(BlockState state) {
+        VoxelShape solid = state.getCollisionShape(level, cursor);
+        boolean snow = state.getBlock() instanceof SnowLayerBlock; // a single layer has no collision
+        if (solid.isEmpty() && !snow) return Double.NaN;
+        double top = solid.isEmpty() ? 0 : solid.max(Direction.Axis.Y);
+        VoxelShape outline = state.getShape(level, cursor);
+        double seen = outline.isEmpty() ? top : outline.max(Direction.Axis.Y);
+        return seen > top && seen - top <= MAX_SINK ? seen : top;
     }
 
     private static double highest(double a, double b) {

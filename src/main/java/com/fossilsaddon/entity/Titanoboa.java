@@ -576,10 +576,13 @@ public class Titanoboa extends Prehistoric {
         shedding.tick();
     }
 
-    /** Climbs one block without jumping. F&A changes this value to 0.6 every tick. */
+    /**
+     * Climbs one block without jumping, even from mud, which is lower than a full block. The pathfinder plans steps of
+     * the same height. F&A changes this value to 0.6 every tick.
+     */
     @Override
     public float maxUpStep() {
-        return stepFromWater ? 2 : 1;
+        return stepFromWater ? 2 : 1.125f;
     }
 
     @Override
