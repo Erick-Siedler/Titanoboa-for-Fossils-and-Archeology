@@ -79,6 +79,11 @@ class WarmUpGoal extends Goal {
         double dx = target.x - reptile.getX(), dz = target.z - reptile.getZ();
         boolean near = dx * dx + dz * dz < Mth.square(0.5 + 0.5 * reptile.getBbWidth());
         if (!near && time++ % 40 == 0) reptile.getNavigation().moveTo(target.x, target.y, target.z, 1);
+        if (near && !(reptile instanceof Titanoboa) && !HeatEvents.isWarm(reptile)) { // wide creatures stop short of the edge
+            time++;
+            reptile.getMoveControl().setWantedPosition(target.x, target.y, target.z, 1);
+            return;
+        }
         if (!near && !(reptile.getNavigation().isDone() && HeatEvents.isWarm(reptile))) return;
         arrived = true;
         reptile.getNavigation().stop();
