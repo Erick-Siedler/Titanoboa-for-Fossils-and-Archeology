@@ -1,6 +1,7 @@
 package com.fossilsaddon.test;
 
 import com.fossilsaddon.FossilsAddon;
+import com.fossilsaddon.entity.SterilePrey;
 import com.fossilsaddon.entity.Titanoboa;
 import com.fossilsaddon.registry.ModEntities;
 import com.fossilsaddon.registry.ModSounds;
@@ -32,6 +33,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Shearable;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -258,6 +261,36 @@ public class FossilsCreatureTests {
             helper.assertTrue(beef.getCount() == 3 && snake.getHunger() > 10, "Did not eat: left " + beef.getCount() + ", hunger " + snake.getHunger());
             helper.succeed();
         });
+    }
+
+    /** Regular animals go through the same steps, to show that the steps work. */
+    @GameTest(template = "empty")
+    public static void feederPreyGivesNoWoolOrMilk(GameTestHelper helper) {
+        for (boolean prey : new boolean[]{false, true}) {
+            helper.assertTrue(harvest(helper, EntityType.SHEEP, prey, Items.SHEARS).is(Items.SHEARS), "The shears are gone");
+            helper.assertTrue(harvest(helper, EntityType.MOOSHROOM, prey, Items.SHEARS).is(Items.SHEARS), "The shears are gone");
+            for (EntityType<? extends Mob> type : List.of(EntityType.COW, EntityType.GOAT, EntityType.MOOSHROOM)) {
+                helper.assertTrue(harvest(helper, type, prey, Items.BUCKET).is(prey ? Items.BUCKET : Items.MILK_BUCKET), type + ", prey " + prey + ": wrong bucket");
+            }
+            helper.assertTrue(harvest(helper, EntityType.MOOSHROOM, prey, Items.BOWL).is(prey ? Items.BOWL : Items.MUSHROOM_STEW), "Mooshroom, prey " + prey + ": wrong bowl");
+        }
+        helper.succeed();
+    }
+
+    /** Returns what is left in the hand. */
+    private static ItemStack harvest(GameTestHelper helper, EntityType<? extends Mob> type, boolean prey, Item tool) {
+        Mob animal = helper.spawnWithNoFreeWill(type, CENTER);
+        animal.setBaby(false);
+        if (prey) SterilePrey.mark(animal);
+        if (animal instanceof Shearable shearable) helper.assertTrue(shearable.readyForShearing() != prey, type + ", prey " + prey + ": wrong for dispensers");
+        Player player = helper.makeMockPlayer();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(tool));
+        player.interactOn(animal, InteractionHand.MAIN_HAND);
+        List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, animal.getBoundingBox().inflate(2));
+        if (tool == Items.SHEARS) helper.assertTrue(drops.isEmpty() == prey, type + ", prey " + prey + ": dropped " + drops.size());
+        drops.forEach(Entity::discard);
+        helper.getLevel().getEntitiesOfClass(Mob.class, animal.getBoundingBox().inflate(1)).forEach(Entity::discard); // a shorn mooshroom becomes a cow
+        return player.getMainHandItem();
     }
 
     @GameTest(template = "empty", batch = "orders", timeoutTicks = 1400)

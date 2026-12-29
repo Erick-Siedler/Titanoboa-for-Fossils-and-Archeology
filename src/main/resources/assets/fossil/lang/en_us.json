@@ -19,6 +19,7 @@
   "message.fossil.live_prey_feeder.wrong_dna": "Only takes DNA from common animals, not prehistoric creatures",
   "message.fossil.live_prey_feeder.only_aquatic": "Underwater it only takes DNA from aquatic animals",
   "message.fossil.live_prey_feeder.only_land": "Out of water it only takes DNA from land animals",
+  "message.fossil.prey_barren": "A mutation left this prey with nothing to give",
   "message.fossil.prey_bucket": "This prey is too unstable to go in a bucket",
   "item.fossil.titanoboa_shed_skin": "Titanoboa Shed Skin",
   "entity.fossil.titanoboa_shed_skin": "Titanoboa Shed Skin"

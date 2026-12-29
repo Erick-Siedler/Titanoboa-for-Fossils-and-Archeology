@@ -6,7 +6,8 @@
   "mixins": [
     "AnalyzerOutputsMixin",
     "PrehistoricEntityInfoMixin",
-    "PrehistoricSkeletonMixin"
+    "PrehistoricSkeletonMixin",
+    "SterileShearingMixin"
   ],
   "injectors": {
     "defaultRequire": 1
