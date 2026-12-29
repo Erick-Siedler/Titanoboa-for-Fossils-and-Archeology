@@ -263,6 +263,55 @@ public class TitanoboaTests {
         return inside / (double) total;
     }
 
+    /** The body skips its calculations while still, but must notice blocks placed or broken under it. */
+    @GameTest(template = "empty", batch = "still_body")
+    public static void stillBodyFollowsTheGround(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(BlockPos.ZERO).offset(-20, 0, -20).atY(250);
+        buildCourse(level, origin, true);
+        try {
+            Titanoboa snake = ModEntities.TITANOBOA.get().create(level);
+            snake.setAgeInTicks(ADULT);
+            snake.setPos(origin.getX() + 20, origin.getY() + 1, origin.getZ() + 5.5);
+            snake.yBodyRot = 90;
+            int middle = SnakeSpine.SLICES / 2;
+            for (int i = 0; i < 200; i++) snake.spine.tick(snake);
+            Vec3 resting = snake.spine.joint(middle, 1);
+            BlockPos under = BlockPos.containing(resting.x, origin.getY() + 1, resting.z);
+            level.setBlock(under, Blocks.STONE_SLAB.defaultBlockState(), 2);
+            for (int i = 0; i < 100; i++) snake.spine.tick(snake);
+            double raised = snake.spine.joint(middle, 1).y - resting.y;
+            helper.assertTrue(raised > 0.3, "A slab under the still body raised it by " + raised);
+            level.setBlock(under, Blocks.AIR.defaultBlockState(), 2);
+            for (int i = 0; i < 200; i++) snake.spine.tick(snake);
+            double left = snake.spine.joint(middle, 1).distanceTo(resting);
+            helper.assertTrue(left < 0.01, "The body did not settle back: " + left);
+        } finally {
+            buildCourse(level, origin, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void tailPushesAnimals(GameTestHelper helper) {
+        Titanoboa snake = helper.spawn(ModEntities.TITANOBOA.get(), CENTER);
+        snake.setNoAi(true);
+        snake.setAgeInTicks(TEEN);
+        helper.runAfterDelay(5, () -> {
+            PartEntity<?> tail = snake.getParts()[8];
+            Entity pig = EntityType.PIG.create(helper.getLevel());
+            pig.setPos(tail.getX() + 0.2, tail.getY(), tail.getZ());
+            helper.getLevel().addFreshEntity(pig);
+            helper.assertTrue(!pig.getBoundingBox().intersects(snake.getBoundingBox()), "The pig should only touch the tail");
+            helper.runAfterDelay(3, () -> {
+                double moved = Math.hypot(pig.getX() - tail.getX() - 0.2, pig.getZ() - tail.getZ());
+                pig.discard();
+                helper.assertTrue(moved > 0.02, "The tail did not push the pig: " + moved);
+                helper.succeed();
+            });
+        });
+    }
+
     @GameTest(template = "empty", batch = "meia_volta", timeoutTicks = 700)
     public static void turnsAroundWhileWalking(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

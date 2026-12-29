@@ -513,17 +513,22 @@ public class Titanoboa extends Prehistoric {
         for (int i = 0; i < parts.length; i++) parts[i].setId(id + i + 1);
     }
 
+    /** Search once around the whole body: Forge walks through every body part in the world on each search. */
     @Override
     protected void pushEntities() {
         if (!isAlive()) return;
-        pushFrom(getBoundingBox());
-        for (TitanoboaPart part : parts) pushFrom(part.getBoundingBox());
-    }
-
-    private void pushFrom(AABB box) {
-        for (LivingEntity other : level().getEntitiesOfClass(LivingEntity.class, box, other -> !(other instanceof Titanoboa || other instanceof DinosaurEgg)
+        AABB body = getBoundingBox();
+        for (TitanoboaPart part : parts) body = body.minmax(part.getBoundingBox());
+        for (LivingEntity other : level().getEntitiesOfClass(LivingEntity.class, body, other -> !(other instanceof Titanoboa || other instanceof DinosaurEgg)
                 && other.isPushable() && !other.noPhysics && !other.isPassenger()
                 && (level().isClientSide ? other instanceof Player player && player.isLocalPlayer() : !(other instanceof Player)))) {
+            pushFrom(getBoundingBox(), other);
+            for (TitanoboaPart part : parts) pushFrom(part.getBoundingBox(), other);
+        }
+    }
+
+    private void pushFrom(AABB box, LivingEntity other) {
+        if (box.intersects(other.getBoundingBox())) {
             double dx = other.getX() - box.getCenter().x, dz = other.getZ() - box.getCenter().z;
             double distance = Math.max(Math.sqrt(dx * dx + dz * dz), 0.01);
             double strength = 0.08 * getScale();

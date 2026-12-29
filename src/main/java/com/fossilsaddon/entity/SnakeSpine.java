@@ -56,6 +56,8 @@ public class SnakeSpine {
     private static final double MAX_BEND = 0.7;
     /** Largest gap between the collision of a block and what is drawn, as in mud, soul sand and snow (blocks). */
     private static final double MAX_SINK = 0.2;
+    /** Movement per tick that no longer counts (blocks). */
+    private static final double STILL = 1e-5;
     /** Minimum trail separation for self-crossing and ramp length, in pixels. */
     private static final float SELF_GAP = 48;
     private static final double SELF_SLOPE = 1.3;
@@ -88,6 +90,9 @@ public class SnakeSpine {
     /** While coiling, the body follows the spiral without waving. */
     private boolean coiling;
     private boolean ready, restored;
+    /** The last tick changed nothing: until something around moves, the next ones would not either. */
+    private boolean still;
+    private double lastYaw, lastGround;
 
     static int firstSlice(int bone) {
         return FIRST_SLICE[bone];
@@ -114,6 +119,14 @@ public class SnakeSpine {
 
     public void tick(Titanoboa snake) {
         level = snake.level();
+        boolean undisturbed = still && isUndisturbed(snake);
+        if (undisturbed && !recheckFloor()) {
+            oldHeadY = headY;
+            System.arraycopy(x, 0, oldX, 0, x.length);
+            System.arraycopy(y, 0, oldY, 0, y.length);
+            System.arraycopy(z, 0, oldZ, 0, z.length);
+            return;
+        }
         scale = snake.getScale();
         coiling = snake.isCoiling();
         double dx = snake.getX() - lastX, dy = snake.getY() - lastY, dz = snake.getZ() - lastZ;
@@ -144,10 +157,7 @@ public class SnakeSpine {
             leaveMarks();
         }
         if (snake.isInWater()) swim += SWIM_WAVE;
-        for (int i = 0; i < Math.min(RECHECKS, marks); i++) {
-            recheck = (recheck + 1) % marks;
-            floorY[recheck] = findFloor(recheck);
-        }
+        boolean sameFloor = !undisturbed && !recheckFloor(); // already checked, and it had changed
         drawCurve();
         layOverItself();
         settle(first);
@@ -159,6 +169,35 @@ public class SnakeSpine {
             System.arraycopy(z, 0, oldZ, 0, z.length);
             restored = false;
         }
+        lastYaw = snake.yBodyRot;
+        lastGround = visibleGround();
+        still = !first && sameFloor && !snake.isInWater() && dx * dx + dy * dy + dz * dz == 0 && hasSettled();
+    }
+
+    /** Whether the snake and the ground under its head are as in the last tick. */
+    private boolean isUndisturbed(Titanoboa snake) {
+        return snake.getX() == lastX && snake.getY() == lastY && snake.getZ() == lastZ && snake.yBodyRot == lastYaw && snake.getScale() == scale
+                && snake.isCoiling() == coiling && !snake.isInWater() && visibleGround() == lastGround;
+    }
+
+    private boolean hasSettled() {
+        if (Math.abs(headY - oldHeadY) > STILL) return false;
+        for (int i = 0; i <= SLICES; i++) {
+            if (Math.abs(x[i] - oldX[i]) > STILL || Math.abs(y[i] - oldY[i]) > STILL || Math.abs(z[i] - oldZ[i]) > STILL) return false;
+        }
+        return true;
+    }
+
+    /** Returns whether the ground changed under any of the marks checked now. */
+    private boolean recheckFloor() {
+        boolean changed = false;
+        for (int i = 0; i < Math.min(RECHECKS, marks); i++) {
+            recheck = (recheck + 1) % marks;
+            double floor = findFloor(recheck);
+            changed |= floor != floorY[recheck];
+            floorY[recheck] = floor;
+        }
+        return changed;
     }
 
     private double pixel() {
@@ -593,5 +632,6 @@ public class SnakeSpine {
             floorY[i] = lastY + Float.intBitsToFloat(data[at++]);
         }
         ready = restored = true;
+        still = false;
     }
 }
