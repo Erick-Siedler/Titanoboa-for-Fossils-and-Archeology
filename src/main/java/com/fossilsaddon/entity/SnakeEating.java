@@ -8,7 +8,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ChunkPos;
 
 final class SnakeEating {
-    /** After 30 seconds without reaching food, resume hunting for one minute. */
+    /** After 30 seconds in a row without reaching food, resume hunting for one minute. */
     private static final int PATIENCE = 600, GIVE_UP = 1200, KEEP_EATING = 200;
 
     private final Titanoboa snake;
@@ -33,7 +33,10 @@ final class SnakeEating {
         if (--nextLook > 0) return;
         nextLook = 20;
         near = snake.isHungry() && snake.tickCount >= ignoreUntil && findFood();
-        if (!near) return;
+        if (!near) {
+            waiting = 0;
+            return;
+        }
         waiting += 20;
         if (waiting >= PATIENCE) {
             waiting = 0;

@@ -60,6 +60,8 @@ import net.minecraftforge.registries.RegistryObject;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -386,6 +388,37 @@ public class FossilsCreatureTests {
                 drop.discard();
             }
             helper.assertTrue(feeders == 1 && returned == each[1], each[0] + " prey returned " + returned + " DNA and " + feeders + " feeders");
+        }
+        helper.succeed();
+    }
+
+    /** Only 30 seconds in a row near food make her give up on it for a minute. */
+    @GameTest(template = "empty", batch = "food_patience")
+    public static void separateWaitsForFoodDoNotAddUp(GameTestHelper helper) throws ReflectiveOperationException {
+        Titanoboa snake = ModEntities.TITANOBOA.get().create(helper.getLevel());
+        snake.setPos(helper.absoluteVec(new Vec3(1.5, 1, 1.5)));
+        snake.setHunger(1);
+        Field field = Titanoboa.class.getDeclaredField("eating");
+        field.setAccessible(true);
+        Object eating = field.get(snake);
+        Method tick = eating.getClass().getDeclaredMethod("tick"), foodNear = eating.getClass().getDeclaredMethod("hasFoodNear");
+        tick.setAccessible(true);
+        foodNear.setAccessible(true);
+        for (int round = 0; round < 6; round++) {
+            ItemEntity beef = helper.spawnItem(Items.BEEF, 1.5f, 1, 1.5f);
+            int ticks = round < 5 ? 200 : 700;
+            boolean gaveUp = false;
+            for (int i = 0; i < ticks; i++) {
+                snake.tickCount++;
+                tick.invoke(eating);
+                gaveUp |= i > 20 && !(boolean) foodNear.invoke(eating);
+            }
+            beef.discard();
+            helper.assertTrue(gaveUp == (round == 5), "Round " + round + ", gave up: " + gaveUp);
+            for (int i = 0; i < 100; i++) {
+                snake.tickCount++;
+                tick.invoke(eating);
+            }
         }
         helper.succeed();
     }
