@@ -6,12 +6,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.world.entity.LivingEntity;
 
+import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.WeakHashMap;
 
 public class FluteSound extends AbstractTickableSoundInstance {
     private static final float FADE_IN = 1 / 3f, FADE_OUT = 1 / 12f;
-    private static final Map<LivingEntity, FluteSound> PLAYING = new WeakHashMap<>();
+    /** The sound holds its user, so a strong reference here would keep both in memory. */
+    private static final Map<LivingEntity, WeakReference<FluteSound>> PLAYING = new WeakHashMap<>();
 
     private final LivingEntity user;
     private boolean ending;
@@ -26,10 +28,11 @@ public class FluteSound extends AbstractTickableSoundInstance {
     }
 
     public static void play(LivingEntity user) {
-        FluteSound current = PLAYING.get(user);
+        WeakReference<FluteSound> last = PLAYING.get(user);
+        FluteSound current = last == null ? null : last.get();
         if (current != null && !current.ending && !current.isStopped()) return;
         FluteSound sound = new FluteSound(user);
-        PLAYING.put(user, sound);
+        PLAYING.put(user, new WeakReference<>(sound));
         Minecraft.getInstance().getSoundManager().play(sound);
     }
 
@@ -47,7 +50,6 @@ public class FluteSound extends AbstractTickableSoundInstance {
         if (volume <= 0) {
             volume = 0;
             stop();
-            PLAYING.remove(user, this);
         }
     }
 
