@@ -47,6 +47,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
@@ -364,6 +365,29 @@ public class FossilsCreatureTests {
             snakes.forEach(Entity::discard);
             TitanoboaTests.buildPool(level, origin, false, true);
         });
+    }
+
+    @GameTest(template = "empty")
+    public static void brokenFeederReturnsUnusedDna(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(CENTER);
+        Item dna = BuiltInRegistries.ITEM.get(new ResourceLocation("fossil", "cow_dna"));
+        for (int[] each : new int[][]{{15, 5}, {7, 2}, {2, 0}, {0, 0}}) { // prey stored, DNA returned
+            helper.setBlock(CENTER, com.fossilsaddon.registry.ModBlocks.LIVE_PREY_FEEDER.get());
+            CompoundTag tag = level.getBlockEntity(pos).saveWithoutMetadata();
+            tag.putString("Prey", "minecraft:cow");
+            tag.putInt("Preys", each[0]);
+            level.getBlockEntity(pos).load(tag);
+            level.destroyBlock(pos, true);
+            int feeders = 0, returned = 0;
+            for (ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2))) {
+                if (drop.getItem().is(dna)) returned += drop.getItem().getCount();
+                else feeders += drop.getItem().getCount();
+                drop.discard();
+            }
+            helper.assertTrue(feeders == 1 && returned == each[1], each[0] + " prey returned " + returned + " DNA and " + feeders + " feeders");
+        }
+        helper.succeed();
     }
 
     /** Three stay for the whole rest; the platform of the fourth is turned off halfway. */

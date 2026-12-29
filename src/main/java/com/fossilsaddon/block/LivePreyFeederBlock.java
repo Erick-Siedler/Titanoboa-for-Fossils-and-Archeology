@@ -7,6 +7,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -104,6 +105,14 @@ public class LivePreyFeederBlock extends BaseEntityBlock implements SimpleWaterl
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new LivePreyFeederEntity(pos, state);
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
+        if (!state.is(next.getBlock()) && level.getBlockEntity(pos) instanceof LivePreyFeederEntity feeder) {
+            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), feeder.unusedDna());
+        }
+        super.onRemove(state, level, pos, next, moving);
     }
 
     @Nullable

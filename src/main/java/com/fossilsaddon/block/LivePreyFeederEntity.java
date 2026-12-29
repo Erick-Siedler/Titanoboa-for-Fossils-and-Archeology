@@ -103,6 +103,14 @@ public class LivePreyFeederEntity extends BlockEntity {
         updateTank();
     }
 
+    /** Only whole DNA comes back: one that has already released prey is spent. */
+    ItemStack unusedDna() {
+        for (VanillaEntityInfo info : VanillaEntityInfo.values()) {
+            if (info.dnaItem != null && info.entityType() == kind) return new ItemStack(info.dnaItem, preys / PREYS_PER_DNA);
+        }
+        return ItemStack.EMPTY;
+    }
+
     Component describe() {
         return preys == 0 || kind == null ? Component.translatable("message.fossil.live_prey_feeder.empty")
                 : Component.translatable("message.fossil.live_prey_feeder.amount", kind.getDescription(), preys, MAX_PREYS);
