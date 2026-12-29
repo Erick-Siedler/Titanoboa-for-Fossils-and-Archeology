@@ -5,6 +5,7 @@ import com.fossilsaddon.registry.ModBlocks;
 import com.github.teamfossilsarcheology.fossil.entity.prehistoric.base.OrderType;
 import com.github.teamfossilsarcheology.fossil.entity.prehistoric.base.Prehistoric;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -17,9 +18,12 @@ import java.util.List;
 
 class WarmUpGoal extends Goal {
     private static final int RANGE = 24, PATIENCE = 800, STAY = 1200, PAUSE = 3000;
+    /** F&A may make a creature stand up after 300 ticks sitting; sitting again starts that count over. */
+    private static final int SIT_AGAIN = 200;
+    private static final String REST_UNTIL = "FossilsAddonWarmUntil";
 
     private final Prehistoric reptile;
-    private int wait = 60, time, stayLeft;
+    private int wait = 60, time;
     private long restUntil;
     private boolean arrived;
     private Vec3 target;
@@ -29,7 +33,7 @@ class WarmUpGoal extends Goal {
         setFlags(EnumSet.of(Flag.MOVE));
     }
 
-    private boolean isFree() {
+    private static boolean isFree(Prehistoric reptile) {
         return reptile.getCurrentOrder() == OrderType.WANDER && !reptile.hasTarget() && !reptile.isHungry()
                 && reptile.getLastHurtByMob() == null && !reptile.isVehicle();
     }
@@ -39,14 +43,14 @@ class WarmUpGoal extends Goal {
         if (--wait > 0) return false;
         wait = reducedTickDelay(60);
         // Skip the cooldown at bedtime
-        if (!isFree() || reptile.level().getGameTime() < restUntil && !reptile.sleepSystem.wantsToSleep() || HeatEvents.isWarm(reptile)) return false;
+        if (!isFree(reptile) || reptile.level().getGameTime() < restUntil && !reptile.sleepSystem.wantsToSleep() || HeatEvents.isWarm(reptile)) return false;
         target = findPlace();
         return target != null;
     }
 
     @Override
     public boolean canContinueToUse() {
-        return isFree() && (arrived ? stayLeft > 0 && HeatEvents.isWarm(reptile) : time < PATIENCE);
+        return isFree(reptile) && !arrived && time < PATIENCE;
     }
 
     @Override
@@ -58,7 +62,6 @@ class WarmUpGoal extends Goal {
     public void start() {
         time = 0;
         arrived = false;
-        stayLeft = STAY + reptile.getRandom().nextInt(STAY);
         if (reptile instanceof Titanoboa snake) snake.warming = true;
     }
 
@@ -71,11 +74,7 @@ class WarmUpGoal extends Goal {
 
     @Override
     public void tick() {
-        if (arrived) {
-            stayLeft--;
-            if (!reptile.sitSystem.isSitting()) reptile.sitSystem.setSitting(true);
-            return;
-        }
+        if (arrived) return;
         double dx = target.x - reptile.getX(), dz = target.z - reptile.getZ();
         boolean near = dx * dx + dz * dz < Mth.square(0.5 + 0.5 * reptile.getBbWidth());
         if (!near && time++ % 40 == 0) reptile.getNavigation().moveTo(target.x, target.y, target.z, 1);
@@ -88,9 +87,23 @@ class WarmUpGoal extends Goal {
         arrived = true;
         reptile.getNavigation().stop();
         if (reptile instanceof Titanoboa snake) {
-            stayLeft = 0; // SnakeSleep takes over
-            snake.sleep().coilOnHeat();
+            snake.sleep().coilOnHeat(); // SnakeSleep takes over
+        } else {
+            reptile.getPersistentData().putLong(REST_UNTIL, reptile.level().getGameTime() + STAY + reptile.getRandom().nextInt(STAY));
+            reptile.sitSystem.setSitting(true);
         }
+    }
+
+    /** Called on every tick, because goals do not run while a creature sits. */
+    static void rest(Prehistoric reptile) {
+        CompoundTag data = reptile.getPersistentData();
+        if (!data.contains(REST_UNTIL)) return;
+        if (!reptile.isSleeping() && isFree(reptile) && HeatEvents.isWarm(reptile) && reptile.level().getGameTime() < data.getLong(REST_UNTIL)) {
+            if (!reptile.sitSystem.isSitting() || reptile.tickCount % SIT_AGAIN == 0) reptile.sitSystem.setSitting(true);
+            return;
+        }
+        data.remove(REST_UNTIL);
+        if (!reptile.isSleeping() && reptile.getCurrentOrder() != OrderType.STAY) reptile.sitSystem.setSitting(false);
     }
 
     private Vec3 findPlace() {

@@ -39,6 +39,7 @@ public final class HeatEvents {
     @SubscribeEvent
     public static void onTick(LivingEvent.LivingTickEvent event) {
         if (event.getEntity().level().isClientSide) return;
+        if (event.getEntity() instanceof Prehistoric reptile) WarmUpGoal.rest(reptile);
         if (event.getEntity() instanceof DinosaurEgg egg) {
             if (egg.isInWater() || !isWarm(egg)) return;
             // F&A adds 1 if the egg is warm and takes 1 if it is cold; here both cases end up adding 2

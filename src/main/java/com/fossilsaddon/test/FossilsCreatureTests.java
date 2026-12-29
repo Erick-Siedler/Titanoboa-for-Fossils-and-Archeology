@@ -1,6 +1,7 @@
 package com.fossilsaddon.test;
 
 import com.fossilsaddon.FossilsAddon;
+import com.fossilsaddon.block.HeatedPlatformBlock;
 import com.fossilsaddon.entity.SterilePrey;
 import com.fossilsaddon.entity.Titanoboa;
 import com.fossilsaddon.registry.ModEntities;
@@ -42,6 +43,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
@@ -361,6 +363,51 @@ public class FossilsCreatureTests {
                     "Air " + snake.getAirSupply() + ", resting " + snake.sitSystem.isSitting());
             snakes.forEach(Entity::discard);
             TitanoboaTests.buildPool(level, origin, false, true);
+        });
+    }
+
+    /** Three stay for the whole rest; the platform of the fourth is turned off halfway. */
+    @GameTest(template = "empty", batch = "warm_up", timeoutTicks = 5000)
+    public static void reptilesRestOnHeat(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(BlockPos.ZERO).offset(-20, 0, -20).atY(240);
+        TitanoboaTests.buildPool(level, origin, true, false);
+        List<Prehistoric> reptiles = new ArrayList<>();
+        BlockPos[] power = new BlockPos[4];
+        int[] sat = new int[4], stood = new int[4]; // test ticks; 0: not yet
+        for (int i = 0; i < 4; i++) {
+            BlockPos corner = origin.offset(i % 2 == 0 ? 3 : 32, 1, i / 2 == 0 ? 3 : 32); // more than 24 blocks apart
+            for (int k = 0; k < 25; k++) level.setBlock(corner.offset(k % 5, 0, k / 5), com.fossilsaddon.registry.ModBlocks.HEATED_PLATFORM.get().defaultBlockState(), 3);
+            power[i] = corner.offset(2, -1, 2);
+            level.setBlock(power[i], Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+            Prehistoric reptile = (Prehistoric) PrehistoricEntityInfo.MEGALANIA.entityType().create(level);
+            reptile.setAgeInDays(reptile.data().adultAgeDays());
+            reptile.setHunger(reptile.getMaxHunger());
+            reptile.setPos(corner.getX() + (i % 2 == 0 ? 9.5 : -4.5), corner.getY(), corner.getZ() + 2.5);
+            level.addFreshEntity(reptile);
+            reptiles.add(reptile);
+        }
+        int[] time = {0};
+        helper.onEachTick(() -> {
+            time[0]++;
+            level.setDayTime(2000);
+            for (int i = 0; i < 4; i++) {
+                Prehistoric reptile = reptiles.get(i);
+                reptile.setNoActionTime(0);
+                boolean resting = reptile.sitSystem.isSitting() && HeatedPlatformBlock.isHot(level, reptile.blockPosition());
+                if (sat[i] == 0 && resting) sat[i] = time[0];
+                if (sat[i] != 0 && stood[i] == 0 && !reptile.sitSystem.isSitting()) stood[i] = time[0];
+                if (i == 3 && sat[i] != 0 && time[0] == sat[i] + 400) level.setBlock(power[i], Blocks.STONE.defaultBlockState(), 3);
+            }
+        });
+        helper.succeedWhen(() -> {
+            for (int i = 0; i < 4; i++) helper.assertTrue(stood[i] != 0, "Reptile " + i + " sat at " + sat[i] + " and has not stood up");
+            String times = Arrays.toString(sat) + " to " + Arrays.toString(stood);
+            for (int i = 0; i < 3; i++) helper.assertTrue(stood[i] - sat[i] >= 1190 && stood[i] - sat[i] <= 2410, "Wrong rest: " + times);
+            helper.assertTrue(stood[3] - sat[3] >= 400 && stood[3] - sat[3] <= 410, "Did not notice the cold: " + times);
+            FossilsAddon.LOGGER.info("Rest on heat: {}", times);
+            reptiles.forEach(Entity::discard);
+            TitanoboaTests.buildPool(level, origin, false, false);
         });
     }
 
